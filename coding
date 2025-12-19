@@ -1,0 +1,248 @@
+import { createContext, useState } from "react";
+
+export const AuthContext = createContext();
+
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(
+    JSON.parse(localStorage.getItem("user")) || null
+  );
+
+  const login = (data) => {
+    setUser(data);
+    localStorage.setItem("user", JSON.stringify(data));
+  };
+
+  const logout = () => {
+    localStorage.clear();
+    setUser(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, login, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { usersData } from "../data/users";
+import { toast } from "react-toastify";
+
+export default function Login() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const navigate = useNavigate();
+
+  const handleLogin = () => {
+    const users = JSON.parse(localStorage.getItem("users")) || usersData;
+    const user = users.find(
+      u => u.email === email && u.password === password
+    );
+
+    if (!user) {
+      toast.error("Invalid email or password");
+      return;
+    }
+
+    localStorage.setItem("tempUser", JSON.stringify(user));
+    navigate("/otp");
+  };
+
+  return (
+    <div className="auth">
+      <h2>Login</h2>
+      <input placeholder="Email" onChange={e => setEmail(e.target.value)} />
+      <input type="password" placeholder="Password" onChange={e => setPassword(e.target.value)} />
+      <button onClick={handleLogin}>Login</button>
+    </div>
+  );
+}
+import { useContext, useState } from "react";
+import { AuthContext } from "../context/AuthContext";
+import { toast } from "react-toastify";
+import { useNavigate } from "react-router-dom";
+
+export default function Otp() {
+  const [otp, setOtp] = useState("");
+  const { login } = useContext(AuthContext);
+  const navigate = useNavigate();
+
+  const handleOtp = () => {
+    const user = JSON.parse(localStorage.getItem("tempUser"));
+
+    if (otp !== user.otp) {
+      toast.error("Invalid OTP");
+      return;
+    }
+
+    login(user);
+    localStorage.removeItem("tempUser");
+    toast.success("Login successful");
+    navigate("/dashboard");
+  };
+
+  return (
+    <div className="auth">
+      <h2>Enter OTP</h2>
+      <input placeholder="OTP" onChange={e => setOtp(e.target.value)} />
+      <button onClick={handleOtp}>Verify</button>
+    </div>
+  );
+}
+import { useState } from "react";
+import { toast } from "react-toastify";
+import { usersData } from "../data/users";
+import { useNavigate } from "react-router-dom";
+
+export default function Signup() {
+  const [form, setForm] = useState({});
+  const navigate = useNavigate();
+
+  const handleSignup = () => {
+    if (!form.name || !form.email || !form.password) {
+      toast.error("Missing fields");
+      return;
+    }
+
+    const users = JSON.parse(localStorage.getItem("users")) || usersData;
+    if (users.find(u => u.email === form.email)) {
+      toast.error("Email already exists");
+      return;
+    }
+
+    users.push({ ...form, id: Date.now(), otp: "111222" });
+    localStorage.setItem("users", JSON.stringify(users));
+    toast.success("Signup successful");
+    navigate("/");
+  };
+
+  return (
+    <div className="auth">
+      <h2>Signup</h2>
+      <input placeholder="Name" onChange={e => setForm({...form, name:e.target.value})}/>
+      <input placeholder="Email" onChange={e => setForm({...form, email:e.target.value})}/>
+      <input placeholder="Password" onChange={e => setForm({...form, password:e.target.value})}/>
+      <input placeholder="Phone" />
+      <input placeholder="City" />
+      <button onClick={handleSignup}>Signup</button>
+    </div>
+  );
+}
+import { useState } from "react";
+import { toast } from "react-toastify";
+import { usersData } from "../data/users";
+import { useNavigate } from "react-router-dom";
+
+export default function Signup() {
+  const [form, setForm] = useState({});
+  const navigate = useNavigate();
+
+  const handleSignup = () => {
+    if (!form.name || !form.email || !form.password) {
+      toast.error("Missing fields");
+      return;
+    }
+
+    const users = JSON.parse(localStorage.getItem("users")) || usersData;
+    if (users.find(u => u.email === form.email)) {
+      toast.error("Email already exists");
+      return;
+    }
+
+    users.push({ ...form, id: Date.now(), otp: "111222" });
+    localStorage.setItem("users", JSON.stringify(users));
+    toast.success("Signup successful");
+    navigate("/");
+  };
+
+  return (
+    <div className="auth">
+      <h2>Signup</h2>
+      <input placeholder="Name" onChange={e => setForm({...form, name:e.target.value})}/>
+      <input placeholder="Email" onChange={e => setForm({...form, email:e.target.value})}/>
+      <input placeholder="Password" onChange={e => setForm({...form, password:e.target.value})}/>
+      <input placeholder="Phone" />
+      <input placeholder="City" />
+      <button onClick={handleSignup}>Signup</button>
+    </div>
+  );
+}
+import { Navigate } from "react-router-dom";
+
+export default function ProtectedRoute({ children }) {
+  const user = JSON.parse(localStorage.getItem("user"));
+  return user ? children : <Navigate to="/" />;
+}
+import { loansData } from "../data/loans";
+import { useContext, useState } from "react";
+import { AuthContext } from "../context/AuthContext";
+import { toast } from "react-toastify";
+
+export default function Dashboard() {
+  const { user, logout } = useContext(AuthContext);
+  const [search, setSearch] = useState("");
+
+  const filtered = loansData.filter(l =>
+    l.customerName.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div>
+      <h2>Welcome, {user.name}</h2>
+      <button onClick={() => { logout(); toast.success("Logged out"); }}>
+        Logout
+      </button>
+
+      <input placeholder="Search customer" onChange={e => setSearch(e.target.value)} />
+
+      <table>
+        <thead>
+          <tr>
+            <th>Customer</th>
+            <th>Loan Type</th>
+            <th>Status</th>
+            <th>City</th>
+            <th>Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filtered.map(l => (
+            <tr key={l.id}>
+              <td>{l.customerName}</td>
+              <td>{l.loanType}</td>
+              <td>{l.status}</td>
+              <td>{l.city}</td>
+              <td>₹{l.amount}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import Otp from "./pages/Otp";
+import Dashboard from "./pages/Dashboard";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <ToastContainer />
+      <Routes>
+        <Route path="/" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/otp" element={<Otp />} />
+        <Route path="/dashboard" element={
+          <ProtectedRoute>
+            <Dashboard />
+          </ProtectedRoute>
+        }/>
+      </Routes>
+    </BrowserRouter>
+  );
+}
